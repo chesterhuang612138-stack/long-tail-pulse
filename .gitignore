@@ -1,0 +1,15 @@
+# Secrets — never commit a real key (the app needs none)
+.env
+.env.*
+!.env.example
+
+# Internal submission checklists (personal notes, not part of the product)
+CHECKLIST.md
+SUBMISSION_CHECKLIST.md
+
+# Demo video is hosted on YouTube; keep the repo light
+demo-video.mp4
+
+# OS / editor noise
+.DS_Store
+node_modules/

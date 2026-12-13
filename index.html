@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Long-Tail Pulse — Solana Narrative Rotation Tracker</title>
+<meta name="description" content="Which Solana narratives are gaining market share right now? A live, insight-first dashboard built on CoinGecko API data: narrative rotation, ecosystem movers, new Solana pools, tokenized stocks, and a shareable auto-written brief.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='38' fill='none' stroke='%233ddc97' stroke-width='10'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%233ddc97'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">◉</div>
+    <div>
+      <h1>Long-Tail Pulse</h1>
+      <p class="tagline">Where is rotation flowing inside Solana right now? · CoinGecko API × Superteam “Long Tail” hackathon</p>
+    </div>
+  </div>
+  <div class="controls">
+    <span id="dataStatus" class="status" role="status" aria-live="polite">Loading live data…</span>
+    <button type="button" id="refreshBtn" class="btn">↻ Refresh</button>
+    <button type="button" id="demoBtn" class="btn btn-ghost">Offline demo snapshot</button>
+    <label class="toggle" title="Re-fetch live data every 5 minutes (matches the cache TTL)">
+      <input type="checkbox" id="autoRefresh"> Auto-refresh 5m
+    </label>
+  </div>
+</header>
+
+<main>
+  <!-- Error / partial-data / rate-limit banner -->
+  <div id="errorBanner" class="banner hidden" role="alert"></div>
+
+  <!-- Insight strip: the day's conclusions, computed from the API responses -->
+  <section class="insights" id="insightStrip" aria-label="Key insights">
+    <div class="insight"><div class="insight-label">Insights</div><div class="insight-value">Loading…</div><div class="insight-sub">computed from live CoinGecko data</div></div>
+  </section>
+
+  <!-- Hero: SOL + majors -->
+  <section class="hero card">
+    <div class="hero-left">
+      <div class="hero-label">Solana · SOL / USD</div>
+      <div class="hero-price"><span id="solPrice">—</span> <span id="solChange" class="chg">—</span></div>
+      <div class="hero-sub" id="solMeta">—</div>
+      <canvas id="solChart" width="640" height="180" aria-label="SOL 7-day price chart"></canvas>
+      <div class="chart-caption">SOL price, last 7 days · <span id="chartRange">—</span></div>
+    </div>
+    <div class="hero-right" id="majors"></div>
+  </section>
+
+  <!-- Auto-written, shareable brief -->
+  <section class="card">
+    <div class="card-head">
+      <h2>📋 The Pulse Brief <span class="h2-sub">— conclusion first, auto-written from the data, every number traceable</span></h2>
+      <div class="card-actions">
+        <button type="button" id="copyBriefBtn" class="btn btn-small">Copy brief</button>
+        <button type="button" id="downloadBriefBtn" class="btn btn-small btn-ghost">Download .txt</button>
+      </div>
+    </div>
+    <div id="brief" class="brief"><p class="muted">Writing the brief once live data arrives…</p></div>
+    <p class="section-note">Copy or download includes the source line (live CoinGecko API, or the labelled snapshot with its capture time) so a shared brief keeps its provenance.</p>
+  </section>
+
+  <!-- Narrative rotation -->
+  <section class="card">
+    <div class="card-head">
+      <h2>🔄 Narrative Rotation <span class="h2-sub">— 11 Solana-relevant CoinGecko categories, ranked by 24h market-cap change</span></h2>
+      <label class="sort-label">Sort by
+        <select id="rotationSort">
+          <option value="change" selected>Rotation (24h change)</option>
+          <option value="heat">Heat (vol ÷ mcap)</option>
+          <option value="mcap">Market cap</option>
+        </select>
+      </label>
+    </div>
+    <p class="section-note">Bars show the rotation score (24h market-cap change) for the top 6. “Heat” = 24h volume ÷ market cap: high heat means a narrative is being actively traded, not just repriced. Categories are CoinGecko <em>global</em> categories chosen for Solana relevance — only “Solana Ecosystem” is Solana-specific; “—” means CoinGecko reports no value, not zero.</p>
+    <div id="rotationBars" class="bars"></div>
+    <div class="table-wrap">
+      <table id="rotationTable">
+        <thead><tr><th>#</th><th>Narrative</th><th class="num">Market cap</th><th class="num">24h change</th><th class="num">24h volume</th><th class="num">Heat</th><th>Top coins (CoinGecko ids)</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="source-note">Source: CoinGecko <code>GET /coins/categories</code>, filtered client-side to the 11 tracked categories.</p>
+  </section>
+
+  <!-- Ecosystem movers -->
+  <section class="card">
+    <h2>🚀 Solana Ecosystem Movers <span class="h2-sub">— biggest 24h gainers &amp; losers across the top 100 Solana-ecosystem coins</span></h2>
+    <div class="movers">
+      <div>
+        <h3 class="up">▲ Top gainers</h3>
+        <div class="table-wrap"><table id="gainersTable">
+          <thead><tr><th>Coin</th><th class="num">Price</th><th class="num">24h</th><th class="num">Market cap</th></tr></thead><tbody></tbody>
+        </table></div>
+      </div>
+      <div>
+        <h3 class="down">▼ Top losers</h3>
+        <div class="table-wrap"><table id="losersTable">
+          <thead><tr><th>Coin</th><th class="num">Price</th><th class="num">24h</th><th class="num">Market cap</th></tr></thead><tbody></tbody>
+        </table></div>
+      </div>
+    </div>
+    <p class="source-note" id="moversNote"></p>
+    <p class="source-note">Source: CoinGecko <code>GET /coins/markets?category=solana-ecosystem&amp;per_page=100</code>; gainers/losers sorted client-side (the dedicated top-gainers endpoint is key-only).</p>
+  </section>
+
+  <!-- New pools -->
+  <section class="card">
+    <div class="card-head">
+      <h2>🌱 Fresh Pools on Solana <span class="h2-sub">— newest onchain pools, straight from CoinGecko onchain data</span></h2>
+      <label class="toggle"><input type="checkbox" id="hideFlagged"> Hide risk-flagged pools</label>
+    </div>
+    <p class="section-note">The long tail, minutes after birth. Flags are heuristics, not advice: <span class="flag flag-warn">micro FDV</span> = fully-diluted value under $50k; <span class="flag flag-warn">thin liquidity</span> = reserves under $1k. Most new pools die fast — the flags say so up front. Pool names link to GeckoTerminal.</p>
+    <div class="table-wrap">
+      <table id="poolsTable">
+        <thead><tr><th>Pool</th><th>Age</th><th class="num">Price</th><th class="num">FDV</th><th class="num">24h</th><th class="num">24h vol</th><th class="num">Txns 24h</th><th>Flags</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="source-note">Source: CoinGecko <code>GET /onchain/networks/solana/new_pools</code> (Solana mainnet pools).</p>
+  </section>
+
+  <!-- Tokenized stocks -->
+  <section class="card">
+    <h2>📈 Tokenized Stocks <span class="h2-sub">— real-world equities trading as tokens, the hackathon's headline theme</span></h2>
+    <div class="table-wrap">
+      <table id="stocksTable">
+        <thead><tr><th>#</th><th>Tokenized stock</th><th class="num">Price</th><th class="num">24h</th><th class="num">Market cap</th><th class="num">24h volume</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="source-note">Source: CoinGecko <code>GET /coins/markets?category=tokenized-stock&amp;per_page=12</code>. Prices are the tokens' market prices; no reference-market price is fetched, so no premium/discount is claimed.</p>
+  </section>
+
+  <!-- Read-only Solana wallet lookup -->
+  <section class="card">
+    <h2>◎ Solana Wallet Lookup <span class="h2-sub">— read-only, public onchain data, no wallet connection</span></h2>
+    <p class="section-note">Paste any public Solana address to see its SOL balance and latest transactions via a public Solana RPC endpoint (<code>getBalance</code> + <code>getSignaturesForAddress</code>). Nothing is signed, no wallet is connected, and funds cannot move. <strong>Never paste a seed phrase or private key anywhere</strong> — this box only accepts a public address.</p>
+    <div class="wallet-form">
+      <input type="text" id="walletInput" placeholder="Public Solana address (base58, 32–44 chars)" autocomplete="off" spellcheck="false" aria-label="Public Solana address">
+      <button type="button" id="walletBtn" class="btn">Look up</button>
+    </div>
+    <div id="walletResult" aria-live="polite"></div>
+  </section>
+
+  <!-- Data & method -->
+  <section class="card">
+    <h2>🧭 Data &amp; Method <span class="h2-sub">— where every number comes from</span></h2>
+    <div class="table-wrap">
+      <table class="method-table">
+        <thead><tr><th>Section</th><th>CoinGecko endpoint (free public tier, no key)</th><th>Derived here</th></tr></thead>
+        <tbody>
+          <tr><td>Hero</td><td><code>GET /simple/price</code> (SOL/BTC/ETH) · <code>GET /coins/solana/market_chart?days=7</code></td><td>SOL vs BTC gap (pts)</td></tr>
+          <tr><td>Narrative Rotation</td><td><code>GET /coins/categories</code></td><td>Rotation score, heat = vol ÷ mcap, breadth, spread</td></tr>
+          <tr><td>Ecosystem Movers</td><td><code>GET /coins/markets?category=solana-ecosystem</code></td><td>Top gainers/losers sorted client-side</td></tr>
+          <tr><td>Fresh Pools</td><td><code>GET /onchain/networks/solana/new_pools</code></td><td>Median FDV, risk flags (FDV &lt; $50k, liquidity &lt; $1k)</td></tr>
+          <tr><td>Tokenized Stocks</td><td><code>GET /coins/markets?category=tokenized-stock</code></td><td>Breadth (names up / tracked)</td></tr>
+          <tr><td>Wallet Lookup</td><td>Solana public RPC <code>getBalance</code>, <code>getSignaturesForAddress</code> (read-only)</td><td>USD value at the hero SOL price</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="section-note">Live calls are paced ~1.2s apart and cached for 5 minutes to respect the free-tier rate limit; one failing endpoint degrades only its section. If live data is unreachable, the <strong>Offline demo snapshot</strong> button loads <code>demo-data.json</code> — a real CoinGecko snapshot captured <span id="snapshotTime">—</span>, labelled as such everywhere it appears. Missing values render as “—”, never as invented numbers. Prices are market data, not investment advice.</p>
+  </section>
+
+  <footer class="footer">
+    <p>Data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> · Solana onchain reads via public RPC · Built Dec 2026 for the CoinGecko API × Superteam “Long Tail” hackathon (Analytics, Data &amp; Media track). Static site — no backend, no build step, no API key.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
